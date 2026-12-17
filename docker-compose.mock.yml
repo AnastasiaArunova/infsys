@@ -1,0 +1,19 @@
+services:
+
+  ollama-mock:
+    image: wiremock/wiremock:3.9.1-alpine
+    restart: unless-stopped
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/__admin/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  app:
+    depends_on:
+      ollama-mock:
+        condition: service_healthy
+    environment:
+      OLLAMA_URL: http://ollama-mock:8080

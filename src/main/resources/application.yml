@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: context-gate
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/contextgate_db
+    username: contextgate_user
+    password: ${DB_PASSWORD:change-me-in-secret-config}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      idle-timeout: 10000
+      max-lifetime: 180000
+      maximum-pool-size: 10
+      minimum-idle: 1
+      pool-name: context_gate
+      data-source-properties:
+        session:
+          program: ${spring.application.name}
+
+  liquibase:
+    change-log: classpath:db/changelog/changelog.yml
+    default-schema: context_gate
+
+server:
+  port: 8080
+  shutdown: graceful
+
+management:
+  server:
+    port: 8888
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
+
+ollama:
+  url: ${OLLAMA_URL:http://127.0.0.1:11434}
+  model: ${OLLAMA_MODEL:mistral:7b}
+
+# Ограничение размера запроса (У-6)
+spring.servlet.multipart.max-request-size: 1MB
+
+logging:
+  level:
+    ru.sirius.kii: INFO
+    org.springframework.security: WARN
+    # Запрещено: не логировать rawQuery на DEBUG
+    org.springframework.jdbc: WARN

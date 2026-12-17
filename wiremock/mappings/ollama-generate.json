@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/api/generate"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\"model\":\"mistral:7b\",\"response\":\"[MOCK] Тестовый ответ от mock-сервера. Здесь будет ответ реальной AI-модели. Запрос обогащён корпоративным контекстом и прошёл через шлюз.\",\"done\":true,\"total_duration\":1000000}"
+  }
+}

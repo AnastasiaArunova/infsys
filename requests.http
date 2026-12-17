@@ -1,0 +1,286 @@
+# ContextGate — примеры запросов к API
+# Формат: JetBrains HTTP Client (.http) / VS Code REST Client
+#
+# Запуск в IntelliJ: кнопка ▶ рядом с каждым запросом
+# Запуск через curl: см. комментарии ### curl: ... под каждым блоком
+#
+# Пользователи (in-memory, SecurityConfig):
+#   dev1     / dev-pass-change-me   → роль DEVELOPER
+#   admin1   / admin-pass-change-me → роль KNOWLEDGE_ADMIN
+#   analyst1 / analyst-pass-change-me → роль SECURITY_ANALYST
+
+@baseUrl = http://localhost:8080
+@devAuth = dev1:dev-pass-change-me
+@adminAuth = admin1:admin-pass-change-me
+@analystAuth = analyst1:analyst-pass-change-me
+
+# ─────────────────────────────────────────────
+# 1. HEALTH CHECK (без аутентификации)
+# ─────────────────────────────────────────────
+
+### Health — приложение запущено и БД подключена
+# curl: curl http://localhost:8888/actuator/health
+GET http://localhost:8888/actuator/health
+
+### Health через основной порт (требует auth)
+# curl: curl -u dev1:dev-pass-change-me http://localhost:8080/actuator/health
+# (если /actuator/* закрыт — вернёт 403)
+GET {{baseUrl}}/actuator/health
+
+# ─────────────────────────────────────────────
+# 2. DEVELOPER API  — POST /api/v1/query
+#    Роль: DEVELOPER (и выше)
+# ─────────────────────────────────────────────
+
+### 2.1 Обычный запрос к AI-модели
+# curl: curl -s -u dev1:dev-pass-change-me -X POST http://localhost:8080/api/v1/query \
+#   -H "Content-Type: application/json" \
+#   -d '{"userId":"dev1","query":"как написать kotlin data class с валидацией?"}'
+POST {{baseUrl}}/api/v1/query
+Authorization: Basic {{devAuth}}
+Content-Type: application/json
+
+{
+  "userId": "dev1",
+  "query": "как написать kotlin data class с валидацией?"
+}
+
+### 2.2 Запрос с чувствительными данными — фильтр должен их скрыть
+# Ожидаем: filteredSensitive=true, в обогащённый промпт уйдёт "[FILTERED]"
+# curl: curl -s -u dev1:dev-pass-change-me -X POST http://localhost:8080/api/v1/query \
+#   -H "Content-Type: application/json" \
+#   -d '{"userId":"dev1","query":"подключение к БД: password=s3cr3t123, как правильно?"}'
+POST {{baseUrl}}/api/v1/query
+Authorization: Basic {{devAuth}}
+Content-Type: application/json
+
+{
+  "userId": "dev1",
+  "query": "подключение к БД: password=s3cr3t123, как правильно?"
+}
+
+### 2.3 Запрос с AWS-ключом — должен быть отфильтрован
+# curl: curl -s -u dev1:dev-pass-change-me -X POST http://localhost:8080/api/v1/query \
+#   -H "Content-Type: application/json" \
+#   -d '{"userId":"dev1","query":"AKIAIOSFODNN7EXAMPLE — что это такое в логах?"}'
+POST {{baseUrl}}/api/v1/query
+Authorization: Basic {{devAuth}}
+Content-Type: application/json
+
+{
+  "userId": "dev1",
+  "query": "AKIAIOSFODNN7EXAMPLE — что это такое в логах?"
+}
+
+### 2.4 Запрос с Bearer-токеном в тексте — должен быть отфильтрован
+POST {{baseUrl}}/api/v1/query
+Authorization: Basic {{devAuth}}
+Content-Type: application/json
+
+{
+  "userId": "dev1",
+  "query": "в логах появилась строка: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.xxx — это нормально?"
+}
+
+### 2.5 Ошибка валидации — пустой query (ожидаем 400)
+# curl: curl -s -u dev1:dev-pass-change-me -X POST http://localhost:8080/api/v1/query \
+#   -H "Content-Type: application/json" \
+#   -d '{"userId":"dev1","query":""}'
+POST {{baseUrl}}/api/v1/query
+Authorization: Basic {{devAuth}}
+Content-Type: application/json
+
+{
+  "userId": "dev1",
+  "query": ""
+}
+
+### 2.6 Ошибка валидации — отсутствует userId (ожидаем 400)
+POST {{baseUrl}}/api/v1/query
+Authorization: Basic {{devAuth}}
+Content-Type: application/json
+
+{
+  "userId": "",
+  "query": "какой-то запрос"
+}
+
+### 2.7 Запрос с query длиннее 4096 символов (ожидаем 400)
+# (вставьте строку длиннее 4096 символов в поле query)
+POST {{baseUrl}}/api/v1/query
+Authorization: Basic {{devAuth}}
+Content-Type: application/json
+
+{
+  "userId": "dev1",
+  "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+}
+
+### 2.8 Нет авторизации (ожидаем 401)
+POST {{baseUrl}}/api/v1/query
+Content-Type: application/json
+
+{
+  "userId": "dev1",
+  "query": "тест"
+}
+
+# ─────────────────────────────────────────────
+# 3. ШАБЛОНЫ КОНТЕКСТА  — /admin/api/v1/templates
+#    Чтение: KNOWLEDGE_ADMIN, SECURITY_ANALYST
+#    Запись/удаление: только KNOWLEDGE_ADMIN
+# ─────────────────────────────────────────────
+
+### 3.1 Список активных шаблонов
+# curl: curl -s -u admin1:admin-pass-change-me http://localhost:8080/admin/api/v1/templates
+GET {{baseUrl}}/admin/api/v1/templates
+Authorization: Basic {{adminAuth}}
+
+### 3.2 Список шаблонов от имени аналитика (тоже разрешено)
+GET {{baseUrl}}/admin/api/v1/templates
+Authorization: Basic {{analystAuth}}
+
+### 3.3 Создать шаблон — Kotlin-стандарты
+# curl: curl -s -u admin1:admin-pass-change-me -X POST http://localhost:8080/admin/api/v1/templates \
+#   -H "Content-Type: application/json" \
+#   -d '{"name":"kotlin-standards","content":"Используй data class, avoid mutable state, prefer val.","tags":"kotlin,data class,immutable"}'
+POST {{baseUrl}}/admin/api/v1/templates
+Authorization: Basic {{adminAuth}}
+Content-Type: application/json
+
+{
+  "name": "kotlin-standards",
+  "content": "Корпоративный стандарт Kotlin:\n- используй data class для DTO\n- предпочитай val вместо var\n- избегай nullable типов без явной необходимости\n- используй sealed class для состояний",
+  "tags": "kotlin,data class,immutable,sealed"
+}
+
+### 3.4 Создать шаблон — Spring-стандарты
+POST {{baseUrl}}/admin/api/v1/templates
+Authorization: Basic {{adminAuth}}
+Content-Type: application/json
+
+{
+  "name": "spring-standards",
+  "content": "Корпоративный стандарт Spring Boot:\n- используй конструктор-инъекцию зависимостей\n- аннотируй транзакционные методы @Transactional\n- используй Spring Data репозитории\n- логируй через SLF4J",
+  "tags": "spring,boot,dependency injection,transaction"
+}
+
+### 3.5 Создать дубликат — ожидаем 500 (шаблон уже существует)
+POST {{baseUrl}}/admin/api/v1/templates
+Authorization: Basic {{adminAuth}}
+Content-Type: application/json
+
+{
+  "name": "kotlin-standards",
+  "content": "дублирующий контент",
+  "tags": "kotlin"
+}
+
+### 3.6 Обновить шаблон с id=1 (замените id на реальный из ответа 3.3)
+# curl: curl -s -u admin1:admin-pass-change-me -X PUT http://localhost:8080/admin/api/v1/templates/1 \
+#   -H "Content-Type: application/json" \
+#   -d '{"name":"kotlin-standards","content":"обновлённый контент","tags":"kotlin,coroutines"}'
+PUT {{baseUrl}}/admin/api/v1/templates/1
+Authorization: Basic {{adminAuth}}
+Content-Type: application/json
+
+{
+  "name": "kotlin-standards",
+  "content": "Корпоративный стандарт Kotlin (v2):\n- используй data class для DTO\n- предпочитай val вместо var\n- используй корутины для async-операций\n- sealed class для моделирования состояний",
+  "tags": "kotlin,data class,coroutines,sealed"
+}
+
+### 3.7 Обновить несуществующий шаблон (ожидаем 404)
+PUT {{baseUrl}}/admin/api/v1/templates/99999
+Authorization: Basic {{adminAuth}}
+Content-Type: application/json
+
+{
+  "name": "ghost",
+  "content": "контент",
+  "tags": ""
+}
+
+### 3.8 Деактивировать шаблон с id=1 (замените id на реальный)
+# curl: curl -s -u admin1:admin-pass-change-me -X DELETE http://localhost:8080/admin/api/v1/templates/1
+DELETE {{baseUrl}}/admin/api/v1/templates/1
+Authorization: Basic {{adminAuth}}
+
+### 3.9 Доступ DEVELOPER к шаблонам (ожидаем 403)
+GET {{baseUrl}}/admin/api/v1/templates
+Authorization: Basic {{devAuth}}
+
+### 3.10 Создание шаблона от имени аналитика (ожидаем 403)
+POST {{baseUrl}}/admin/api/v1/templates
+Authorization: Basic {{analystAuth}}
+Content-Type: application/json
+
+{
+  "name": "attempt",
+  "content": "попытка без прав",
+  "tags": ""
+}
+
+# ─────────────────────────────────────────────
+# 4. АУДИТ-ЖУРНАЛ  — /admin/api/v1/audit
+#    Роль: только SECURITY_ANALYST
+# ─────────────────────────────────────────────
+
+### 4.1 Аудит за текущий день (все пользователи)
+# curl: curl -s -u analyst1:analyst-pass-change-me \
+#   "http://localhost:8080/admin/api/v1/audit?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59"
+GET {{baseUrl}}/admin/api/v1/audit?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59
+Authorization: Basic {{analystAuth}}
+
+### 4.2 Аудит за текущий день по конкретному пользователю
+# curl: curl -s -u analyst1:analyst-pass-change-me \
+#   "http://localhost:8080/admin/api/v1/audit?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59&userId=dev1"
+GET {{baseUrl}}/admin/api/v1/audit?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59&userId=dev1
+Authorization: Basic {{analystAuth}}
+
+### 4.3 Аудит за широкий диапазон (для анализа накопленных данных)
+GET {{baseUrl}}/admin/api/v1/audit?dateFrom=2026-01-01T00:00:00&dateTo=2026-12-31T23:59:59
+Authorization: Basic {{analystAuth}}
+
+### 4.4 Доступ KNOWLEDGE_ADMIN к аудиту (ожидаем 403)
+GET {{baseUrl}}/admin/api/v1/audit?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59
+Authorization: Basic {{adminAuth}}
+
+### 4.5 Доступ DEVELOPER к аудиту (ожидаем 403)
+GET {{baseUrl}}/admin/api/v1/audit?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59
+Authorization: Basic {{devAuth}}
+
+# ─────────────────────────────────────────────
+# 5. МЕТРИКИ  — /admin/api/v1/audit/metrics
+#    Роль: только SECURITY_ANALYST
+# ─────────────────────────────────────────────
+
+### 5.1 Метрики за текущий день
+# curl: curl -s -u analyst1:analyst-pass-change-me \
+#   "http://localhost:8080/admin/api/v1/audit/metrics?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59"
+GET {{baseUrl}}/admin/api/v1/audit/metrics?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59
+Authorization: Basic {{analystAuth}}
+
+### 5.2 Метрики за широкий диапазон
+GET {{baseUrl}}/admin/api/v1/audit/metrics?dateFrom=2026-01-01T00:00:00&dateTo=2026-12-31T23:59:59
+Authorization: Basic {{analystAuth}}
+
+### 5.3 Доступ DEVELOPER к метрикам (ожидаем 403)
+GET {{baseUrl}}/admin/api/v1/audit/metrics?dateFrom=2026-12-17T00:00:00&dateTo=2026-12-17T23:59:59
+Authorization: Basic {{devAuth}}
+
+# ─────────────────────────────────────────────
+# 6. ПОЛНЫЙ СЦЕНАРИЙ — сквозной прогон
+# ─────────────────────────────────────────────
+# Последовательность для ручного прогона:
+#   1. Health check (1.1) — убедиться, что сервис поднялся
+#   2. Создать шаблон (3.3) — запомнить id из ответа
+#   3. Список шаблонов (3.1) — убедиться, что шаблон активен
+#   4. Запрос с ключевым словом из тегов шаблона (2.1) — проверить
+#      что appliedTemplateId совпадает с id из шага 2
+#   5. Запрос с паролем (2.2) — проверить filteredSensitive=true
+#   6. Просмотр аудита (4.1) — найти обе записи QUERY_PROCESSED
+#      и QUERY_FILTERED
+#   7. Метрики (5.1) — убедиться, что filteredCount = 1
+#   8. Деактивировать шаблон (3.8) — подставить id из шага 2
+#   9. Список шаблонов (3.1) — убедиться, что шаблон пропал
