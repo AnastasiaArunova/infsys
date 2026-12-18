@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 class AiProxyService(
     private val objectMapper: ObjectMapper,
     @Value("\${ollama.url:http://127.0.0.1:11434}") private val ollamaUrl: String,
-    @Value("\${ollama.model:mistral:7b}") private val ollamaModel: String
+    @Value("\${ollama.model:qwen3:8b}") private val ollamaModel: String
 ) {
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)

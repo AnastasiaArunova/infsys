@@ -33,7 +33,7 @@ Ollama **не нужна** — вместо неё запускается WireMo
 После установки загрузить модель:
 
 ```bash
-ollama pull mistral:7b
+ollama pull qwen3:8b
 ```
 
 ### Вариант C — запуск напрямую (без Docker)
@@ -77,7 +77,7 @@ Started ContextGateApplication in X.XXX seconds
 ```bash
 # Убедиться, что Ollama запущена и слушает на localhost
 ollama serve &
-ollama pull mistral:7b
+ollama pull qwen3:8b
 
 # Собрать JAR
 ./gradlew bootJar
