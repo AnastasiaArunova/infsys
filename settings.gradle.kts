@@ -1,7 +1,7 @@
 pluginManagement {
     repositories {
-        maven("https://artifactory.tcsbank.ru/artifactory/maven-all")
-        maven("https://registry.tcsbank.ru/repository/java-commons-group")
+        gradlePluginPortal()
+        mavenCentral()
     }
     plugins {
         val kotlinVersion: String by settings

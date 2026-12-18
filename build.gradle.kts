@@ -17,7 +17,8 @@ java {
 }
 
 repositories {
-    maven("https://artifactory.tcsbank.ru/artifactory/maven-all")
+    gradlePluginPortal()
+    mavenCentral()
 }
 
 dependencies {

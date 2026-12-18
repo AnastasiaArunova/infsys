@@ -51,3 +51,4 @@ application-secret*.yaml
 *.jks
 *.p12
 test-data.env
+/.idea/
